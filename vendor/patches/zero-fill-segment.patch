@@ -1,0 +1,27 @@
+diff --git a/runtime/loader/so_loader.c b/runtime/loader/so_loader.c
+index 63ef357..ffb1baa 100644
+--- a/runtime/loader/so_loader.c
++++ b/runtime/loader/so_loader.c
+@@ -1127,15 +1127,19 @@ static int map_segments(so_module *m, int fd, const ElfW(Ehdr) *eh, const ElfW(P
+                 }
+             }
+         }
+-        if (p->p_memsz > p->p_filesz) {
++        if (!p->p_filesz) {
++            /* A pure BSS PT_LOAD can start partway through a page (Android's
++             * 16 KB-aligned ELF layout). Its first page is still PROT_NONE. */
++            void *r = mmap((void *)seg_page, seg_end - seg_page, PROT_READ | PROT_WRITE,
++                           MAP_PRIVATE | MAP_FIXED | MAP_ANONYMOUS, -1, 0);
++            if (r == MAP_FAILED) { set_err("%s: map zero-fill segment: %s", m->path, strerror(errno)); return -1; }
++        } else if (p->p_memsz > p->p_filesz) {
+             if (file_end & (PAGE_SZ - 1)) memset((void *)file_end, 0, file_page_end - file_end);
+             if (seg_end > file_page_end) {
+                 void *r = mmap((void *)file_page_end, seg_end - file_page_end, PROT_READ | PROT_WRITE,
+                                MAP_PRIVATE | MAP_FIXED | MAP_ANONYMOUS, -1, 0);
+                 if (r == MAP_FAILED) { set_err("%s: map bss: %s", m->path, strerror(errno)); return -1; }
+             }
+-        } else if (!p->p_filesz) {
+-            /* nothing */
+         }
+         if (m->nsegs < 16) {
+             m->segs[m->nsegs].start = seg_page;

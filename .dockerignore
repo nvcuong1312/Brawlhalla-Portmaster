@@ -1,0 +1,4 @@
+# The image installs build dependencies; it does not copy project/player files.
+**
+!tools
+!tools/Dockerfile
